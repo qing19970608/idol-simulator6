@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>爱豆模拟器 · 星光经纪人</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background: linear-gradient(145deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+    }
+    .phone-frame {
+      max-width: 420px;
+      width: 100%;
+      background: #0f0f1f;
+      border-radius: 48px;
+      padding: 18px 12px;
+      box-shadow: 0 30px 50px rgba(0,0,0,0.7), inset 0 0 15px rgba(255,215,0,0.3);
+      border: 2px solid #ffd966;
+    }
+    .screen {
+      background: #f5f0fa;
+      border-radius: 36px;
+      overflow: hidden;
+      height: 780px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
+      position: relative;
+    }
+    .app-header {
+      background: #2c1b4d;
+      padding: 12px 16px;
+      color: #f3e5ff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+      border-bottom: 2px solid #b794f4;
+    }
+    .content-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      scrollbar-width: thin;
+      background: #faf7ff;
+    }
+    .nav-tabs {
+      display: flex;
+      justify-content: space-around;
+      background: #2c1b4d;
+      padding: 8px 4px;
+      border-top: 2px solid #b794f4;
+    }
+    .nav-item {
+      color: #d1c4e9;
+      font-size: 12px;
+      text-align: center;
+      padding: 6px 4px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: 0.2s;
+      flex: 1;
+      background: transparent;
+      border: none;
+      font-weight: 600;
+    }
+    .nav-item.active {
+      background: #ffd966;
+      color: #1a1a2e;
+      font-weight: bold;
+    }
+    .card {
+      background: white;
+      border-radius: 24px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.1);
+    }
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    input, textarea, select {
+      background: #f3edff;
+      border: 1px solid #d9c5ff;
+      border-radius: 20px;
+      padding: 10px 14px;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+    }
+    button {
+      background: #ffd966;
+      border: none;
+      border-radius: 30px;
+      padding: 10px 18px;
+      font-weight: bold;
+      color: #1a1a2e;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    button.danger {
+      background: #e63946;
+      color: white;
+    }
+    .red-text {
+      color: #d00000;
+      font-weight: bold;
+    }
+    .black-fan {
+      color: #111;
+      background: #e0e0e0;
+      border-radius: 12px;
+      padding: 2px 10px;
+      font-weight: bold;
+    }
+    .fan-attr {
+      display: inline-block;
+      background: #ede7f6;
+      border-radius: 14px;
+      padding: 2px 10px;
+      font-size: 12px;
+      margin: 2px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .live-chat {
+      background: #fff0f5;
+      border-radius: 20px;
+      padding: 10px;
+      height: 140px;
+      overflow-y: auto;
+      margin: 8px 0;
+    }
+    hr {
+      margin: 10px 0;
+      border-color: #ddd;
+    }
+    .hidden-file {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+<div class="phone-frame">
+  <div class="screen" id="app">
+    <div class="app-header">
+      <span>✨ <span id="headerName">星光偶像</span></span>
+      <span>💖 <span id="fanCountDisplay">0</span>粉</span>
+    </div>
+
+    <div class="content-area" id="contentView">
+      <!-- 动态内容由JS渲染 -->
+    </div>
+
+    <div class="nav-tabs">
+      <button class="nav-item active" data-tab="home">🏠主页</button>
+      <button class="nav-item" data-tab="messages">📩私信</button>
+      <button class="nav-item" data-tab="weibo">🐦微博</button>
+      <button class="nav-item" data-tab="wechat">💬微信</button>
+      <button class="nav-item" data-tab="live">📺直播</button>
+      <button class="nav-item" data-tab="career">📈事业</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ----- 游戏状态 -----
+    const state = {
+      // 偶像设定
+      stageName: '宇宙甜心',
+      fanClubName: '小宇宙',
+      avatarUrl: '',
+      color: '#ffb6c1',
+      // 数值
+      fans: 12400,
+      popularity: 78,
+      blackFans: 230,
+      sasaeng: 45,
+      love: 82,
+      // 内容
+      messages: [],
+      weiboPosts: [],
+      wechatChats: {
+        manager: [],
+        friend: []
+      },
+      liveComments: [],
+      comeback: null,
+      schedule: [],
+      fanAttributes: ['事业粉','妈粉','唯粉','黑粉','公公','嬷嬷','一体机','毒唯'],
+    };
+
+    // 存档/读档
+    function saveGame() {
+      localStorage.setItem('idol_simulator', JSON.stringify(state));
+    }
+    function loadGame() {
+      const saved = localStorage.getItem('idol_simulator');
+      if(saved) {
+        try {
+          const data = JSON.parse(saved);
+          Object.assign(state, data);
+        } catch(e){}
+      }
+    }
+
+    // 初始化一些示例数据
+    function initDefaults() {
+      if(state.messages.length === 0) {
+        state.messages.push({
+          from: '星星迷小妹',
+          text: '姐姐今天发自拍了吗？好想你！',
+          attribute: '妈粉',
+          isUser: false
+        });
+      }
+      if(state.weiboPosts.length === 0) {
+        state.weiboPosts.push({ content: '今天天气真好~ 练习加油！', likes: 2340, image: '' });
+      }
+    }
+
+    // ----- 随机生成工具 -----
+    function randomFanAttr() {
+      return state.fanAttributes[Math.floor(Math.random() * state.fanAttributes.length)];
+    }
+    function randomFanName() {
+      const names = ['向日葵', '小星星', '月亮船', '奶糖', '守护者', '微风', '星光'];
+      return names[Math.floor(Math.random()*names.length)] + (state.fanClubName ? '·'+state.fanClubName : '');
+    }
+
+    // 生成贴合属性的粉丝回复
+    function generateFanMessageByAttr(attr) {
+      const name = state.stageName || '偶像';
+      const replies = {
+        '事业粉': [`${name}今天也努力了吗？数据做起来！`, `新舞台绝了，继续冲！`, `宝贝事业心好强，妈妈欣慰`],
+        '妈粉': [`宝宝多吃点！太瘦了`, `今天有没有好好休息呀`, `天冷要加衣服`],
+        '唯粉': [`只爱${name}一个人！`, `${name}天下第一！`, `眼里只有你`],
+        '黑粉': [`也就那样吧`, `造型不太行`, `实力还需要提升`],
+        '公公': [`老公！`, `好帅好A`, `今天也是老公力满满`],
+        '嬷嬷': [`女儿好美！`, `妹妹太娇了`, `想抱抱`],
+        '一体机': [`又帅又美怎么回事`, `可盐可甜`],
+        '毒唯': [`其他队友别蹭`, `${name} solo吧`, `唯一center`]
+      };
+      const list = replies[attr] || [`支持${name}`];
+      return list[Math.floor(Math.random()*list.length)];
+    }
+
+    function addRandomMessage() {
+      const attr = randomFanAttr();
+      const msg = {
+        from: randomFanName(),
+        text: generateFanMessageByAttr(attr),
+        attribute: attr,
+        isUser: false
+      };
+      state.messages.push(msg);
+      saveGame();
+    }
+
+    // 私生饭短信 (标红)
+    function addSasaengMessage() {
+      const sasaengTexts = [
+        '我知道你在哪里… 等着我',
+        '为什么已读不回？',
+        '我看到你和XXX在一起了',
+        '你家的地址我找到了'
+      ];
+      state.messages.push({
+        from: '⚠️私生饭',
+        text: sasaengTexts[Math.floor(Math.random()*sasaengTexts.length)],
+        attribute: '私生',
+        isUser: false,
+        red: true
+      });
+      state.sasaeng = (state.sasaeng || 0) + 1;
+      saveGame();
+    }
+
+    // ----- 渲染核心 -----
+    const contentView = document.getElementById('contentView');
+    const headerName = document.getElementById('headerName');
+    const fanCountDisplay = document.getElementById('fanCountDisplay');
+
+    function updateHeader() {
+      headerName.innerText = state.stageName || '偶像';
+      fanCountDisplay.innerText = state.fans.toLocaleString();
+    }
+
+    function renderHome() {
+      let html = `<div class="card">
+        <h3>🌟 ${state.stageName} · 主页</h3>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:60px;height:60px;background:${state.color};border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:24px;">${state.avatarUrl ? `<img src="${state.avatarUrl}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">` : '⭐'}</div>
+          <div><b>${state.fanClubName}</b> 💖 ${state.love}%<br>应援色: <span style="color:${state.color};">●</span></div>
+        </div>
+        <div class="grid-2" style="margin-top:10px;">
+          <div>👥粉丝: ${state.fans}</div><div>📈名气: ${state.popularity}</div>
+          <div>🖤黑粉: ${state.blackFans}</div><div>🚨私生: ${state.sasaeng}</div>
+        </div>
+        <button onclick="switchTab('settings')" style="margin-top:10px;">✏️编辑资料</button>
+      </div>`;
+      contentView.innerHTML = html;
+    }
+
+    function renderSettings() {
+      let html = `<div class="card"><h3>设定偶像</h3>
+        <input id="stageNameInput" placeholder="艺名" value="${state.stageName}">
+        <input id="fanClubInput" placeholder="粉丝名" value="${state.fanClubName}">
+        <input id="colorInput" type="color" value="${state.color}" style="width:60px;">
+        <label>应援色</label>
+        <div>头像: <input type="file" id="avatarUpload" accept="image/*"></div>
+        <button id="saveProfileBtn">保存设定</button>
+      </div>`;
+      contentView.innerHTML = html;
+      document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
+        state.stageName = document.getElementById('stageNameInput').value || state.stageName;
+        state.fanClubName = document.getElementById('fanClubInput').value || state.fanClubName;
+        state.color = document.getElementById('colorInput').value;
+        const file = document.getElementById('avatarUpload').files[0];
+        if(file) {
+          const reader = new FileReader();
+          reader.onload = (e) => { state.avatarUrl = e.target.result; saveGame(); updateHeader(); renderHome(); };
+          reader.readAsDataURL(file);
+        } else {
+          saveGame(); updateHeader(); renderHome();
+        }
+      });
+    }
+
+    function renderMessages() {
+      let html = `<div class="card"><h3>📩 私信互动 (Lysn风格)</h3>
+        <div style="max-height:300px; overflow-y:auto;">`;
+      state.messages.slice(-15).forEach(m => {
+        const redStyle = m.red ? 'style="color:red; font-weight:bold;"' : '';
+        const attrTag = m.attribute ? `<span class="fan-attr">${m.attribute}</span>` : '';
+        html += `<p ${redStyle}><b>${m.from}:</b> ${m.text} ${attrTag}</p>`;
+      });
+      html += `</div>
+        <div class="input-group"><input id="userMsgInput" placeholder="回复粉丝..."><button id="sendMsgBtn">发送</button></div>
+        <button id="randomFanMsg">随机粉丝消息</button>
+        <button id="sasaengBtn" class="danger">⚠️模拟私生饭短信</button>
+      </div>`;
+      contentView.innerHTML = html;
+      document.getElementById('sendMsgBtn').addEventListener('click', ()=>{
+        const text = document.getElementById('userMsgInput').value.trim();
+        if(text) {
+          state.messages.push({ from: state.stageName, text: text, isUser: true });
+          document.getElementById('userMsgInput').value = '';
+          saveGame(); renderMessages();
+        }
+      });
+      document.getElementById('randomFanMsg').addEventListener('click', ()=>{
+        addRandomMessage(); renderMessages(); saveGame();
+      });
+      document.getElementById('sasaengBtn').addEventListener('click', ()=>{
+        addSasaengMessage(); renderMessages(); saveGame();
+      });
+    }
+
+    function renderWeibo() {
+      let html = `<div class="card"><h3>🐦 微博</h3>
+        <div><b>🔥实时热搜:</b> #${state.stageName}_新物料# #爱豆上班啦#</div>
+        <div class="input-group"><input id="weiboContent" placeholder="发微博..."><input type="file" id="weiboImage" accept="image/*"></div>
+        <button id="postWeiboBtn">发送微博</button>`;
+      state.weiboPosts.slice(-5).forEach(p => {
+        html += `<div style="background:#f1e7ff;border-radius:16px;padding:8px;margin:6px 0;">${p.content} ${p.image ? '<br><img src="'+p.image+'" style="max-width:100px;border-radius:12px;">' : ''}<br>❤️ ${p.likes}</div>`;
+      });
+      html += `</div>`;
+      contentView.innerHTML = html;
+      document.getElementById('postWeiboBtn').addEventListener('click', ()=>{
+        const text = document.getElementById('weiboContent').value.trim();
+        if(!text) return;
+        const imgInput = document.getElementById('weiboImage');
+        const processPost = (imgData) => {
+          state.weiboPosts.push({ content: text, likes: Math.floor(Math.random()*5000)+500, image: imgData || '' });
+          saveGame(); renderWeibo();
+        };
+        if(imgInput.files.length>0){
+          const reader = new FileReader();
+          reader.onload = (e) => processPost(e.target.result);
+          reader.readAsDataURL(imgInput.files[0]);
+        } else processPost('');
+      });
+    }
+
+    function renderWechat() {
+      let html = `<div class="card"><h3>💬 微信 (经纪人/好友)</h3>
+        <select id="chatSelect"><option value="manager">经纪人李姐</option><option value="friend">圈内好友Kai</option></select>
+        <div id="chatDisplay" style="height:120px;overflow-y:auto;background:#e5ddd5;border-radius:16px;padding:8px;"></div>
+        <div class="input-group"><input id="wechatInput" placeholder="消息..."><button id="sendWechat">发送</button></div>
+      </div>`;
+      contentView.innerHTML = html;
+      const chatDisplay = document.getElementById('chatDisplay');
+      const chatSelect = document.getElementById('chatSelect');
+      function updateChat() {
+        const key = chatSelect.value;
+        const msgs = state.wechatChats[key] || [];
+        chatDisplay.innerHTML = msgs.map(m=>`<p><b>${m.from}:</b> ${m.text}</p>`).join('');
+      }
+      updateChat();
+      document.getElementById('sendWechat').addEventListener('click', ()=>{
+        const text = document.getElementById('wechatInput').value.trim();
+        if(!text) return;
+        const key = chatSelect.value;
+        if(!state.wechatChats[key]) state.wechatChats[key] = [];
+        state.wechatChats[key].push({from: state.stageName, text});
+        // 模拟回复
+        setTimeout(()=>{
+          const replies = key==='manager' ? ['行程确认了','注意休息'] : ['哈哈是的','下次一起'];
+          state.wechatChats[key].push({from: key==='manager'?'李姐':'Kai', text: replies[Math.floor(Math.random()*replies.length)]});
+          saveGame(); updateChat();
+        }, 600);
+        saveGame(); updateChat();
+        document.getElementById('wechatInput').value = '';
+      });
+      chatSelect.addEventListener('change', updateChat);
+    }
+
+    function renderLive() {
+      let html = `<div class="card"><h3>📺 直播中</h3>
+        <div class="live-chat" id="liveChatBox">粉丝反应加载中...</div>
+        <button id="startLiveBtn">开始互动</button><button id="giftBtn">🎁刷礼物</button>
+      </div>`;
+      contentView.innerHTML = html;
+      const liveBox = document.getElementById('liveChatBox');
+      function addLiveComment() {
+        const reactions = ['啊啊啊好美','唱歌太好听','心跳加速','💜💜','宝贝看镜头'];
+        liveBox.innerHTML += `<p>👤粉丝: ${reactions[Math.floor(Math.random()*reactions.length)]}</p>`;
+        liveBox.scrollTop = liveBox.scrollHeight;
+      }
+      document.getElementById('startLiveBtn').addEventListener('click', ()=>{
+        liveBox.innerHTML = '<p>🎬直播开始！</p>';
+        for(let i=0;i<5;i++) addLiveComment();
+      });
+      document.getElementById('giftBtn').addEventListener('click', ()=>{
+        liveBox.innerHTML += `<p>🎁【宇宙飞船】x1</p>`;
+        state.fans += 20;
+        saveGame(); updateHeader();
+      });
+      setInterval(()=>{ if(document.getElementById('liveChatBox')) addLiveComment(); }, 3000);
+    }
+
+    function renderCareer() {
+      let html = `<div class="card"><h3>📈 事业中心</h3>
+        <p>名气: ${state.popularity} | 粉丝: ${state.fans}</p>
+        <h4>📀 回归企划</h4>
+        <input id="albumTitle" placeholder="专辑名"><input id="albumSong" placeholder="主打歌">
+        <input type="file" id="albumCover" accept="image/*"><button id="launchComeback">发布回归</button>`;
+      if(state.comeback) {
+        html += `<div>🎵《${state.comeback.title}》销量:${state.comeback.sales} | 音源榜:${state.comeback.chart}</div>`;
+      }
+      html += `<h4>🎬 外务中心</h4><button id="getScheduleBtn">申请外务资源</button>
+        <div id="scheduleList"></div>
+        <button id="legalBtn" class="danger">⚖️法务部处理私生/黑粉</button>
+      </div>`;
+      contentView.innerHTML = html;
+      
+      document.getElementById('launchComeback')?.addEventListener('click', ()=>{
+        const title = document.getElementById('albumTitle').value || '未命名';
+        const song = document.getElementById('albumSong').value || '主打';
+        const coverInput = document.getElementById('albumCover');
+        const process = (img) => {
+          state.comeback = { title, song, sales: Math.floor(Math.random()*80000)+20000, chart: Math.floor(Math.random()*10)+1, cover: img };
+          state.popularity += 5; saveGame(); renderCareer();
+        };
+        if(coverInput.files.length>0){
+          const r = new FileReader(); r.onload= e=> process(e.target.result); r.readAsDataURL(coverInput.files[0]);
+        } else process('');
+      });
+      
+      document.getElementById('getScheduleBtn')?.addEventListener('click', ()=>{
+        const roles = ['电视剧《月光变奏曲》男二','综艺《奔跑吧》常驻MC','综艺《快乐大本营》嘉宾','网剧《星辰》女主'];
+        const role = roles[Math.floor(Math.random()*roles.length)];
+        const boost = Math.floor(Math.random()*15)+5;
+        state.schedule.push({role, boost});
+        state.popularity += boost;
+        state.sasaeng += Math.floor(boost/2);
+        saveGame(); renderCareer();
+        alert(`获得外务:${role} 名气+${boost}`);
+      });
+      
+      document.getElementById('legalBtn')?.addEventListener('click', ()=>{
+        state.blackFans = Math.max(0, state.blackFans-30);
+        state.sasaeng = Math.max(0, state.sasaeng-10);
+        saveGame(); renderCareer();
+        alert('已处理部分黑粉与私生');
+      });
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      document.querySelector(`[data-tab=${tab}]`)?.classList.add('active');
+      switch(tab) {
+        case 'home': renderHome(); break;
+        case 'messages': renderMessages(); break;
+        case 'weibo': renderWeibo(); break;
+        case 'wechat': renderWechat(); break;
+        case 'live': renderLive(); break;
+        case 'career': renderCareer(); break;
+        case 'settings': renderSettings(); break;
+        default: renderHome();
+      }
+    }
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', (e) => switchTab(e.target.dataset.tab));
+    });
+
+    // 初始化
+    loadGame();
+    initDefaults();
+    updateHeader();
+    renderHome();
+    window.switchTab = switchTab; // 全局引用
+    saveGame();
+  })();
+</script>
+</body>
+  </html>
